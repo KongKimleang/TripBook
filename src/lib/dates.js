@@ -51,3 +51,13 @@ export function getTripStatus(trip, hasActivity) {
   if (start > today) return "upcoming";
   return "ongoing";
 }
+
+export function formatTime(t) {
+  const [h, m] = t.split(":").map(Number);
+  return `${h % 12 || 12}:${pad(m)} ${h >= 12 ? "PM" : "AM"}`;
+}
+
+export function addDays(s, n) {
+  const [y, m, d] = s.split("-").map(Number);
+  return toDateStr(new Date(y, m - 1, d + n));
+}

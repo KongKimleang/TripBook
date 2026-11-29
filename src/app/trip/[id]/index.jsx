@@ -2,17 +2,19 @@ import { Ionicons } from "@expo/vector-icons";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
-import MemberRow from "../../../components/trip/MemberRow";
 import InviteCard from "../../../components/trip/InviteCard";
-import Button from "../../../components/ui/Button";
+import MemberRow from "../../../components/trip/MemberRow";
+import PlansSection from "../../../components/trip/PlansSection";
 import { StatusBadge } from "../../../components/trip/TripCard";
 import TripImage from "../../../components/trip/TripImage";
 import AppText from "../../../components/ui/AppText";
+import Button from "../../../components/ui/Button";
 import { useAuth } from "../../../context/AuthContext";
 import { useTheme } from "../../../context/ThemeContext";
 import { formatRange, tripDuration } from "../../../lib/dates";
-import { listMembers, leaveTrip } from "../../../lib/members";
+import { leaveTrip, listMembers } from "../../../lib/members";
 import { money } from "../../../lib/money";
+import { getPlanTotals, listPlans } from "../../../lib/plans";
 import { deleteTrip, getTripDetail, updateTrip } from "../../../lib/trips";
 import { radius, spacing } from "../../../theme/tokens";
 
@@ -43,13 +45,17 @@ export default function TripDetail() {
   const [trip, setTrip] = useState(null);
   const [members, setMembers] = useState([]);
   const [error, setError] = useState("");
+  const [plans, setPlans] = useState([]);
+  const [totals, setTotals] = useState({});
 
   const load = useCallback(async () => {
     try {
-      const [t, m] = await Promise.all([getTripDetail(id), listMembers(id)]);
-      setTrip(t);
-      setMembers(m);
-      setError("");
+      const [t, m, p, tot] = await Promise.all([getTripDetail(id), listMembers(id), listPlans(id), getPlanTotals(id)]);
+        setTrip(t);
+        setMembers(m);
+        setPlans(p);
+        setTotals(tot);
+        setError("");
     } catch (e) {
       setError(e.message);
     }
@@ -187,7 +193,17 @@ export default function TripDetail() {
       <View style={{ marginTop: spacing.md, marginHorizontal: spacing.lg }}>
         <Button title="Open map" variant="outline" onPress={() => router.push(`/trip/${id}/map`)} />
 
-        <View style={{ marginTop: spacing.md }}>
+        <View style={{ marginTop: spacing.lg }}>
+          <PlansSection
+            trip={trip}
+            plans={plans}
+            totals={totals}
+            onOpen={(p) => router.push(`/trip/${id}/plan/${p.$id}`)}
+            onAdd={(day) => router.push(`/trip/${id}/plan/new?day=${day}`)}
+          />
+        </View>
+
+        <View style={{ marginTop: spacing.lg }}>
           <InviteCard code={trip.inviteCode} title={trip.title} />
         </View>
 
@@ -201,10 +217,6 @@ export default function TripDetail() {
         {!isOrganizer ? (
           <Button title="Leave trip" variant="outline" onPress={confirmLeave} style={{ marginTop: spacing.lg }} />
         ) : null}
-
-        <AppText variant="caption" color="muted" style={{ marginTop: spacing.lg }}>
-          Day plans are added in the next phase.
-        </AppText>
       </View>
     </ScrollView>
   );

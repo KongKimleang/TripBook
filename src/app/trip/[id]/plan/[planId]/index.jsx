@@ -1,0 +1,153 @@
+import { Ionicons } from "@expo/vector-icons";
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import { ActivityIndicator, Alert, Pressable, ScrollView, View } from "react-native";
+import MapView, { Marker } from "react-native-maps";
+import AppText from "../../../../../components/ui/AppText";
+import Button from "../../../../../components/ui/Button";
+import Card from "../../../../../components/ui/Card";
+import Input from "../../../../../components/ui/Input";
+import { useAuth } from "../../../../../context/AuthContext";
+import { useTheme } from "../../../../../context/ThemeContext";
+import { addDays, dateOnly, formatDate, formatTime } from "../../../../../lib/dates";
+import { money } from "../../../../../lib/money";
+import { addLog, deleteLog, deletePlan, getPlan, getPlanTotals, listLogs } from "../../../../../lib/plans";
+import { getTrip } from "../../../../../lib/trips";
+import { radius, spacing } from "../../../../../theme/tokens";
+
+export default function PlanDetail() {
+  const { id, planId } = useLocalSearchParams();
+  const { user } = useAuth();
+  const { theme } = useTheme();
+  const router = useRouter();
+  const [trip, setTrip] = useState(null);
+  const [plan, setPlan] = useState(null);
+  const [logs, setLogs] = useState([]);
+  const [spent, setSpent] = useState(0);
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const [t, p, l, totals] = await Promise.all([getTrip(id), getPlan(planId), listLogs(planId), getPlanTotals(id)]);
+      setTrip(t); setPlan(p); setLogs(l); setSpent(totals[planId] || 0);
+      setError("");
+    } catch (e) {
+      setError(e.message);
+    }
+  }, [id, planId]);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  if (error) return <View style={{ flex: 1, padding: spacing.md }}><AppText color="danger">{error}</AppText></View>;
+  if (!plan || !trip) return <ActivityIndicator style={{ marginTop: 40 }} color={theme.primary} />;
+
+  const isOrganizer = trip.ownerId === user?.$id;
+  const canEdit = isOrganizer || plan.createdBy === user?.$id;
+  const date = formatDate(addDays(dateOnly(trip.startDate), plan.day - 1));
+  const hasPin = plan.latitude != null && plan.longitude != null;
+
+  async function postLog() {
+    const t = text.trim();
+    if (!t) return;
+    try {
+      await addLog(user, plan, t);
+      setText("");
+      setLogs(await listLogs(planId));
+    } catch (e) {
+      Alert.alert("Could not add note", e.message);
+    }
+  }
+
+  async function removeLog(logId) {
+    try {
+      await deleteLog(logId);
+      setLogs((prev) => prev.filter((l) => l.$id !== logId));
+    } catch (e) {
+      Alert.alert("Could not delete", e.message);
+    }
+  }
+
+  function confirmDelete() {
+    Alert.alert("Delete this plan?", "Its notes and photos are removed. Spending recorded for it is kept as outside the plan.", [
+      { text: "Keep plan", style: "cancel" },
+      {
+        text: "Delete", style: "destructive",
+        onPress: async () => {
+          try {
+            await deletePlan(plan);
+            router.back();
+          } catch (e) {
+            Alert.alert("Could not delete", e.message);
+          }
+        },
+      },
+    ]);
+  }
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: spacing.md, paddingBottom: spacing.xl }}
+      keyboardShouldPersistTaps="handled">
+      <Stack.Screen options={{ title: "Plan" }} />
+
+      <Card>
+        <AppText variant="title">{plan.title}</AppText>
+        <AppText color="primary" style={{ fontWeight: "700", marginTop: 4 }}>
+          Day {plan.day} · {date} · {formatTime(plan.time)}
+        </AppText>
+        <AppText variant="caption" color="muted" style={{ marginTop: 4 }}>Added by {plan.createdByName}</AppText>
+        {spent > 0 ? <AppText style={{ marginTop: 4 }}>Spent on this plan: {money(spent)}</AppText> : null}
+        {plan.placeName ? <AppText style={{ marginTop: 4 }}>{plan.placeName}</AppText> : null}
+        {plan.note ? <AppText color="muted" style={{ marginTop: 8 }}>{plan.note}</AppText> : null}
+      </Card>
+
+      {hasPin ? (
+        <View style={{ height: 160, borderRadius: radius.md, overflow: "hidden", marginBottom: spacing.sm }}>
+          <MapView
+            style={{ flex: 1 }}
+            scrollEnabled={false}
+            zoomEnabled={false}
+            initialRegion={{ latitude: plan.latitude, longitude: plan.longitude, latitudeDelta: 0.01, longitudeDelta: 0.01 }}
+          >
+            <Marker coordinate={{ latitude: plan.latitude, longitude: plan.longitude }} />
+          </MapView>
+        </View>
+      ) : null}
+
+      <AppText variant="subtitle" style={{ marginTop: spacing.sm, marginBottom: spacing.xs }}>Activity log</AppText>
+      {logs.length === 0 ? <AppText color="muted" style={{ marginBottom: spacing.sm }}>No notes yet.</AppText> : null}
+      {logs.map((l) => (
+        <Card key={l.$id} style={{ padding: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
+            <View style={{ flex: 1 }}>
+              <AppText>{l.text}</AppText>
+              <AppText variant="caption" color="muted" style={{ marginTop: 2 }}>
+                {l.userName} · {new Date(l.$createdAt).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+              </AppText>
+            </View>
+            {l.userId === user?.$id || isOrganizer ? (
+              <Pressable onPress={() => removeLog(l.$id)} hitSlop={10} accessibilityLabel="Delete note">
+                <Ionicons name="trash-outline" size={20} color={theme.danger} />
+              </Pressable>
+            ) : null}
+          </View>
+        </Card>
+      ))}
+      <Input value={text} onChangeText={setText} placeholder="Write a note about this activity" maxLength={500} multiline />
+      <Button title="Add note" variant="outline" onPress={postLog} />
+
+      <AppText variant="subtitle" style={{ marginTop: spacing.lg, marginBottom: spacing.xs }}>Spending</AppText>
+      <AppText color="muted">Who paid and who shares the cost is added in Phase 7.</AppText>
+
+      <AppText variant="subtitle" style={{ marginTop: spacing.lg, marginBottom: spacing.xs }}>Photos</AppText>
+      <AppText color="muted">Photos for this plan are added in Phase 8.</AppText>
+
+      {canEdit ? (
+        <View style={{ marginTop: spacing.lg }}>
+          <Button title="Edit plan" variant="outline" onPress={() => router.push(`/trip/${id}/plan/${planId}/edit`)} />
+          <Button title="Delete plan" variant="danger" onPress={confirmDelete} style={{ marginTop: spacing.sm }} />
+        </View>
+      ) : null}
+    </ScrollView>
+  );
+}
