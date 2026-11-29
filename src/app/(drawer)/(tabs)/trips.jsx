@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import TripCard from "../../../components/trip/TripCard";
 import AppText from "../../../components/ui/AppText";
+import Button from "../../../components/ui/Button";
 import Chip from "../../../components/ui/Chip";
 import { useAuth } from "../../../context/AuthContext";
 import { useTheme } from "../../../context/ThemeContext";
@@ -99,6 +100,8 @@ export default function Trips() {
           <AppText color="muted">Tap + to create your trip now and enjoy!</AppText>
         </View>
       ) : null}
+      <Button title="Join a trip with code or QR" variant="outline"
+        onPress={() => router.push("/trip/join")} style={{ marginBottom: spacing.md }} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.md }}>
         {FILTERS.map(([key, label]) => (
           <Chip key={key} label={`${label} (${counts[key]})`} selected={filter === key} onPress={() => chooseFilter(key)} />

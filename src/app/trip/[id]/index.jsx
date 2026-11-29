@@ -2,12 +2,16 @@ import { Ionicons } from "@expo/vector-icons";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import MemberRow from "../../../components/trip/MemberRow";
+import InviteCard from "../../../components/trip/InviteCard";
+import Button from "../../../components/ui/Button";
 import { StatusBadge } from "../../../components/trip/TripCard";
 import TripImage from "../../../components/trip/TripImage";
 import AppText from "../../../components/ui/AppText";
 import { useAuth } from "../../../context/AuthContext";
 import { useTheme } from "../../../context/ThemeContext";
 import { formatRange, tripDuration } from "../../../lib/dates";
+import { listMembers, leaveTrip } from "../../../lib/members";
 import { money } from "../../../lib/money";
 import { deleteTrip, getTripDetail, updateTrip } from "../../../lib/trips";
 import { radius, spacing } from "../../../theme/tokens";
@@ -37,11 +41,14 @@ export default function TripDetail() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const [trip, setTrip] = useState(null);
+  const [members, setMembers] = useState([]);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     try {
-      setTrip(await getTripDetail(id));
+      const [t, m] = await Promise.all([getTripDetail(id), listMembers(id)]);
+      setTrip(t);
+      setMembers(m);
       setError("");
     } catch (e) {
       setError(e.message);
@@ -84,6 +91,23 @@ export default function TripDetail() {
             router.replace("/trips");
           } catch (e) {
             Alert.alert("Could not delete", e.message);
+          }
+        },
+      },
+    ]);
+  }
+
+  function confirmLeave() {
+    Alert.alert("Leave this trip?", "You can rejoin later with the invite code.", [
+      { text: "Stay", style: "cancel" },
+      {
+        text: "Leave", style: "destructive",
+        onPress: async () => {
+          try {
+            await leaveTrip(id, user.$id);
+            router.replace("/trips");
+          } catch (e) {
+            Alert.alert("Could not leave", e.message);
           }
         },
       },
@@ -160,9 +184,28 @@ export default function TripDetail() {
         </View>
       ) : null}
 
-      <AppText variant="caption" color="muted" style={{ margin: spacing.lg }}>
-        Invite, members, and day plans are added in the next phases.
-      </AppText>
+      <View style={{ marginTop: spacing.md, marginHorizontal: spacing.lg }}>
+        <Button title="Open map" variant="outline" onPress={() => router.push(`/trip/${id}/map`)} />
+
+        <View style={{ marginTop: spacing.md }}>
+          <InviteCard code={trip.inviteCode} title={trip.title} />
+        </View>
+
+        <AppText variant="subtitle" style={{ marginTop: spacing.sm, marginBottom: spacing.xs }}>
+          Members ({members.length})
+        </AppText>
+        {members.map((m) => (
+          <MemberRow key={m.$id} member={m} isOrganizer={m.userId === trip.ownerId} isYou={m.userId === user?.$id} />
+        ))}
+
+        {!isOrganizer ? (
+          <Button title="Leave trip" variant="outline" onPress={confirmLeave} style={{ marginTop: spacing.lg }} />
+        ) : null}
+
+        <AppText variant="caption" color="muted" style={{ marginTop: spacing.lg }}>
+          Day plans are added in the next phase.
+        </AppText>
+      </View>
     </ScrollView>
   );
 }

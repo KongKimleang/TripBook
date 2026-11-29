@@ -15,6 +15,7 @@ export default function TripLayout() {
       }}
     >
       <Stack.Screen name="new" options={{ title: "New trip", presentation: "modal" }} />
+      <Stack.Screen name="join" options={{ title: "Join a trip", presentation: "modal" }} />
     </Stack>
   );
 }
