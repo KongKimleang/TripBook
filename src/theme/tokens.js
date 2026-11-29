@@ -12,3 +12,4 @@ export const palette = {
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 };
 export const radius = { sm: 8, md: 12, lg: 16, pill: 999 };
 export const fontSize = { caption: 13, body: 16, subtitle: 18, title: 24, display: 32 };
+export const coverColors = ["#8B1A2B", "#6E1423", "#A4243B", "#4A0E17", "#C0384B", "#2B2022"];

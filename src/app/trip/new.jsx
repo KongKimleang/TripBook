@@ -1,16 +1,33 @@
-import { useRouter } from "expo-router";
-import Button from "../../components/ui/Button";
-import Placeholder from "../../components/ui/Placeholder";
+import { Stack, useRouter } from "expo-router";
+import { Pressable } from "react-native";
+import TripForm from "../../components/trip/TripForm";
+import AppText from "../../components/ui/AppText";
+import Screen from "../../components/ui/Screen";
+import { useAuth } from "../../context/AuthContext";
+import { createTrip } from "../../lib/trips";
 
 export default function NewTrip() {
+  const { user } = useAuth();
   const router = useRouter();
+
+  async function onSubmit(data) {
+    await createTrip(user, data);
+    router.back(); // back to My Trips, which reloads itself
+  }
+
   return (
-    <Placeholder
-      title="Create a trip"
-      purpose="Enter the trip name, where from and where to, dates, a note, and an optional cover photo."
-      phase="Phase 4"
-    >
-      <Button title="Close" variant="outline" onPress={() => router.back()} />
-    </Placeholder>
+    <Screen scroll>
+      <Stack.Screen
+        options={{
+          title: "New trip",
+          headerLeft: () => (
+            <Pressable onPress={() => router.back()} hitSlop={10}>
+              <AppText color="primary">Cancel</AppText>
+            </Pressable>
+          ),
+        }}
+      />
+      <TripForm submitLabel="Create trip" onSubmit={onSubmit} />
+    </Screen>
   );
 }
