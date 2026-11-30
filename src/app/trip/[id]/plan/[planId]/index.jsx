@@ -7,12 +7,15 @@ import AppText from "../../../../../components/ui/AppText";
 import Button from "../../../../../components/ui/Button";
 import Card from "../../../../../components/ui/Card";
 import Input from "../../../../../components/ui/Input";
+import SwipeDelete from "../../../../../components/ui/SwipeDelete";
 import { useAuth } from "../../../../../context/AuthContext";
 import { useTheme } from "../../../../../context/ThemeContext";
 import { addDays, dateOnly, formatDate, formatTime } from "../../../../../lib/dates";
 import { getDirections } from "../../../../../lib/directions";
+import { listMembers } from "../../../../../lib/members";
 import { money } from "../../../../../lib/money";
-import { addLog, deleteLog, deletePlan, getPlan, getPlanTotals, listLogs } from "../../../../../lib/plans";
+import { addLog, deleteLog, deletePlan, getPlan, listLogs } from "../../../../../lib/plans";
+import { canEditSpending, deleteSpending, listSpendings } from "../../../../../lib/spendings";
 import { getTrip } from "../../../../../lib/trips";
 import { radius, spacing } from "../../../../../theme/tokens";
 
@@ -24,14 +27,20 @@ export default function PlanDetail() {
   const [trip, setTrip] = useState(null);
   const [plan, setPlan] = useState(null);
   const [logs, setLogs] = useState([]);
-  const [spent, setSpent] = useState(0);
+  const [members, setMembers] = useState([]);
+  const [spendings, setSpendings] = useState([]);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
 
+  const spent = spendings.reduce((n, s) => n + (s.amount || 0), 0);
+
   const load = useCallback(async () => {
     try {
-      const [t, p, l, totals] = await Promise.all([getTrip(id), getPlan(planId), listLogs(planId), getPlanTotals(id)]);
-      setTrip(t); setPlan(p); setLogs(l); setSpent(totals[planId] || 0);
+      const [t, p, l, sp, m] = await Promise.all([
+        getTrip(id), getPlan(planId), listLogs(planId), listSpendings(id), listMembers(id),
+      ]);
+      setTrip(t); setPlan(p); setLogs(l); setMembers(m);
+      setSpendings(sp.filter((s) => s.planId === planId));
       setError("");
     } catch (e) {
       setError(e.message);
@@ -47,6 +56,7 @@ export default function PlanDetail() {
   const canEdit = isOrganizer || plan.createdBy === user?.$id;
   const date = formatDate(addDays(dateOnly(trip.startDate), plan.day - 1));
   const hasPin = plan.latitude != null && plan.longitude != null;
+  const nameOf = (uid) => members.find((m) => m.userId === uid)?.name ?? "Former member";
 
   async function postLog() {
     const t = text.trim();
@@ -67,6 +77,23 @@ export default function PlanDetail() {
     } catch (e) {
       Alert.alert("Could not delete", e.message);
     }
+  }
+
+  function confirmDeleteSpending(s) {
+    Alert.alert("Delete this spending?", `${s.title} (${money(s.amount)}) is removed from the budget.`, [
+      { text: "Keep it", style: "cancel" },
+      {
+        text: "Delete", style: "destructive",
+        onPress: async () => {
+          try {
+            await deleteSpending(s.$id);
+            setSpendings((prev) => prev.filter((x) => x.$id !== s.$id));
+          } catch (e) {
+            Alert.alert("Could not delete", e.message);
+          }
+        },
+      },
+    ]);
   }
 
   function confirmDelete() {
@@ -141,7 +168,29 @@ export default function PlanDetail() {
       <Button title="Add note" variant="outline" onPress={postLog} />
 
       <AppText variant="subtitle" style={{ marginTop: spacing.lg, marginBottom: spacing.xs }}>Spending</AppText>
-      <AppText color="muted">Who paid and who shares the cost is added in Phase 7.</AppText>
+      {spendings.length === 0 ? (
+        <AppText color="muted" style={{ marginBottom: spacing.sm }}>Nothing spent on this plan yet.</AppText>
+      ) : (
+        <AppText variant="caption" color="muted" style={{ marginBottom: spacing.sm }}>Swipe left on a spending to delete it.</AppText>
+      )}
+      {spendings.map((s) => (
+        <SwipeDelete key={s.$id} enabled={canEditSpending(s, trip, user)} onDelete={() => confirmDeleteSpending(s)}>
+          <Card onPress={() => router.push(`/trip/${id}/spending/${s.$id}`)} style={{ padding: 12 }}>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <View style={{ flex: 1, marginRight: spacing.sm }}>
+                <AppText style={{ fontWeight: "700" }}>{s.title}</AppText>
+                <AppText variant="caption" color="muted">Paid by {s.payerName}</AppText>
+                <AppText variant="caption" color="muted" numberOfLines={2}>
+                  Split with {(s.splitWith || []).map(nameOf).join(", ")}
+                </AppText>
+              </View>
+              <AppText variant="subtitle" color="primary" style={{ fontWeight: "800" }}>{money(s.amount)}</AppText>
+            </View>
+          </Card>
+        </SwipeDelete>
+      ))}
+      <Button title="Add spending for this plan" variant="outline"
+        onPress={() => router.push(`/trip/${id}/spending/new?planId=${planId}`)} />
 
       <AppText variant="subtitle" style={{ marginTop: spacing.lg, marginBottom: spacing.xs }}>Photos</AppText>
       <AppText color="muted">Photos for this plan are added in Phase 8.</AppText>
