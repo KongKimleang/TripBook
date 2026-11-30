@@ -1,14 +1,14 @@
-import * as Location from "expo-location";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
+import MapView, { Marker } from "react-native-maps";
 import { tripDuration } from "../../lib/dates";
-import { spacing } from "../../theme/tokens";
+import { radius, spacing } from "../../theme/tokens";
 import AppText from "../ui/AppText";
 import Button from "../ui/Button";
 import Chip from "../ui/Chip";
 import Input from "../ui/Input";
 import TimeField from "../ui/TimeField";
-import MapPicker from "./MapPicker";
+import LocationPicker from "./LocationPicker";
 
 export default function PlanForm({ trip, initial, defaultDay = 1, submitLabel, onSubmit }) {
   const days = tripDuration(trip);
@@ -20,21 +20,14 @@ export default function PlanForm({ trip, initial, defaultDay = 1, submitLabel, o
   const [coord, setCoord] = useState(
     initial?.latitude != null ? { latitude: initial.latitude, longitude: initial.longitude } : null
   );
-  const [mapMsg, setMapMsg] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
 
-  async function findOnMap() {
-    setMapMsg("");
-    const q = placeName.trim();
-    if (!q) return setMapMsg("Type a place name first.");
-    try {
-      const r = await Location.geocodeAsync(`${q}, ${trip.destination}`);
-      if (r.length === 0) return setMapMsg("Place not found. Tap the map to drop a pin instead.");
-      setCoord({ latitude: r[0].latitude, longitude: r[0].longitude });
-    } catch {
-      setMapMsg("Search is not available right now. Tap the map to drop a pin.");
-    }
+  function onPicked({ latitude, longitude, name }) {
+    setCoord({ latitude, longitude });
+    if (!placeName.trim() && name) setPlaceName(name.slice(0, 150)); // keep a name the user typed
+    setPickerOpen(false);
   }
 
   async function submit() {
@@ -76,21 +69,45 @@ export default function PlanForm({ trip, initial, defaultDay = 1, submitLabel, o
         placeholder="Tickets, meeting point, tips"
         style={{ minHeight: 80, textAlignVertical: "top", paddingTop: 12 }} />
 
-      <Input label="Place (optional)" value={placeName} onChangeText={setPlaceName}
+      <Input label="Place name (optional)" value={placeName} onChangeText={setPlaceName}
         placeholder="Angkor Wat" maxLength={150} />
-      <Button title="Find on map" variant="outline" onPress={findOnMap} />
-      {mapMsg ? <AppText variant="caption" color="muted" style={{ marginTop: spacing.xs }}>{mapMsg}</AppText> : null}
 
-      <View style={{ marginTop: spacing.sm }}>
-        <MapPicker value={coord} onChange={setCoord} />
-      </View>
-      <AppText variant="caption" color="muted" style={{ marginVertical: spacing.xs }}>
-        Tap the map to drop a pin, or drag the pin to adjust it.
+      {coord ? (
+        <View pointerEvents="none" style={{ height: 150, borderRadius: radius.md, overflow: "hidden", marginBottom: spacing.sm }}>
+          <MapView
+            key={`${coord.latitude},${coord.longitude}`}
+            style={{ flex: 1 }}
+            scrollEnabled={false} zoomEnabled={false} pitchEnabled={false} rotateEnabled={false}
+            initialRegion={{ ...coord, latitudeDelta: 0.01, longitudeDelta: 0.01 }}
+          >
+            <Marker coordinate={coord} />
+          </MapView>
+        </View>
+      ) : null}
+      <Button
+        title={coord ? "Change place on map" : "Choose place on map"}
+        variant="outline"
+        onPress={() => setPickerOpen(true)}
+      />
+      {coord ? (
+        <Button title="Remove pin" variant="outline" onPress={() => setCoord(null)} style={{ marginTop: spacing.sm }} />
+      ) : null}
+      <AppText variant="caption" color="muted" style={{ marginTop: spacing.xs, marginBottom: spacing.md }}>
+        Pin the exact spot so members who are behind can open the plan and get directions.
       </AppText>
-      {coord ? <Button title="Remove pin" variant="outline" onPress={() => setCoord(null)} style={{ marginBottom: spacing.md }} /> : null}
 
       {errors.form ? <AppText color="danger" style={{ marginBottom: spacing.md }}>{errors.form}</AppText> : null}
-      <Button title={submitLabel} onPress={submit} loading={busy} style={{ marginTop: spacing.sm }} />
+      <Button title={submitLabel} onPress={submit} loading={busy} />
+
+      {pickerOpen ? (
+        <LocationPicker
+          initial={coord}
+          initialLabel={placeName}
+          near={trip.destination}
+          onConfirm={onPicked}
+          onClose={() => setPickerOpen(false)}
+        />
+      ) : null}
     </View>
   );
 }

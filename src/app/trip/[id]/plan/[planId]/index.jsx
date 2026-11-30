@@ -10,6 +10,7 @@ import Input from "../../../../../components/ui/Input";
 import { useAuth } from "../../../../../context/AuthContext";
 import { useTheme } from "../../../../../context/ThemeContext";
 import { addDays, dateOnly, formatDate, formatTime } from "../../../../../lib/dates";
+import { getDirections } from "../../../../../lib/directions";
 import { money } from "../../../../../lib/money";
 import { addLog, deleteLog, deletePlan, getPlan, getPlanTotals, listLogs } from "../../../../../lib/plans";
 import { getTrip } from "../../../../../lib/trips";
@@ -102,15 +103,18 @@ export default function PlanDetail() {
       </Card>
 
       {hasPin ? (
-        <View style={{ height: 160, borderRadius: radius.md, overflow: "hidden", marginBottom: spacing.sm }}>
-          <MapView
-            style={{ flex: 1 }}
-            scrollEnabled={false}
-            zoomEnabled={false}
-            initialRegion={{ latitude: plan.latitude, longitude: plan.longitude, latitudeDelta: 0.01, longitudeDelta: 0.01 }}
-          >
-            <Marker coordinate={{ latitude: plan.latitude, longitude: plan.longitude }} />
-          </MapView>
+        <View style={{ marginBottom: spacing.sm }}>
+          <View style={{ height: 160, borderRadius: radius.md, overflow: "hidden", marginBottom: spacing.sm }}>
+            <MapView
+              style={{ flex: 1 }}
+              scrollEnabled={false}
+              zoomEnabled={false}
+              initialRegion={{ latitude: plan.latitude, longitude: plan.longitude, latitudeDelta: 0.01, longitudeDelta: 0.01 }}
+            >
+              <Marker coordinate={{ latitude: plan.latitude, longitude: plan.longitude }} />
+            </MapView>
+          </View>
+          <Button title="Get directions" onPress={() => getDirections(plan.latitude, plan.longitude)} />
         </View>
       ) : null}
 
