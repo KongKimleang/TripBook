@@ -1,8 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
+import PhotoGrid from "../../../../../components/trip/PhotoGrid";
+import PhotoViewer from "../../../../../components/trip/PhotoViewer";
 import AppText from "../../../../../components/ui/AppText";
 import Button from "../../../../../components/ui/Button";
 import Card from "../../../../../components/ui/Card";
@@ -14,6 +17,8 @@ import { addDays, dateOnly, formatDate, formatTime } from "../../../../../lib/da
 import { getDirections } from "../../../../../lib/directions";
 import { listMembers } from "../../../../../lib/members";
 import { money } from "../../../../../lib/money";
+import { askPermission, explainBlocked } from "../../../../../lib/permissions";
+import { addPhoto, canDeletePhoto, currentCoords, deletePhoto, gpsFromExif, listPlanPhotos, } from "../../../../../lib/photos";
 import { addLog, deleteLog, deletePlan, getPlan, listLogs } from "../../../../../lib/plans";
 import { canEditSpending, deleteSpending, listSpendings } from "../../../../../lib/spendings";
 import { getTrip } from "../../../../../lib/trips";
@@ -31,15 +36,19 @@ export default function PlanDetail() {
   const [spendings, setSpendings] = useState([]);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
+  const [photos, setPhotos] = useState([]);
+  const [viewing, setViewing] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [photoMsg, setPhotoMsg] = useState("");
 
   const spent = spendings.reduce((n, s) => n + (s.amount || 0), 0);
 
   const load = useCallback(async () => {
     try {
-      const [t, p, l, sp, m] = await Promise.all([
-        getTrip(id), getPlan(planId), listLogs(planId), listSpendings(id), listMembers(id),
+      const [t, p, l, sp, m, ph] = await Promise.all([
+        getTrip(id), getPlan(planId), listLogs(planId), listSpendings(id), listMembers(id), listPlanPhotos(planId),
       ]);
-      setTrip(t); setPlan(p); setLogs(l); setMembers(m);
+      setTrip(t); setPlan(p); setLogs(l); setMembers(m); setPhotos(ph);
       setSpendings(sp.filter((s) => s.planId === planId));
       setError("");
     } catch (e) {
@@ -105,6 +114,55 @@ export default function PlanDetail() {
           try {
             await deletePlan(plan);
             router.back();
+          } catch (e) {
+            Alert.alert("Could not delete", e.message);
+          }
+        },
+      },
+    ]);
+  }
+
+  async function takePhoto() {
+    const cam = await askPermission(ImagePicker.getCameraPermissionsAsync, ImagePicker.requestCameraPermissionsAsync);
+    if (cam === "blocked") return explainBlocked("Camera");
+    if (cam !== "granted") return Alert.alert("Camera not allowed", "You can still choose a photo from your library.");
+    const res = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 1 });
+    if (res.canceled) return;
+    // taken here and now, so the phone's current location is the photo's location
+    setUploading(true); // show the spinner while we read the location
+    const coords = await currentCoords();
+    savePhoto(res.assets[0], coords);
+  }
+
+  async function pickPhoto() {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1, exif: true });
+    if (res.canceled) return;
+    savePhoto(res.assets[0], gpsFromExif(res.assets[0].exif));
+  }
+
+  async function savePhoto(asset, coords) {
+    setUploading(true);
+    setPhotoMsg("");
+    try {
+      await addPhoto(user, plan, asset, coords);
+      setPhotos(await listPlanPhotos(planId));
+      if (!coords) setPhotoMsg("Saved without a location. The photo had no GPS data, or location is off.");
+    } catch (e) {
+      Alert.alert("Could not upload photo", e.message);
+    }
+    setUploading(false);
+  }
+
+  function confirmDeletePhoto(photo) {
+    Alert.alert("Delete this photo?", "It is removed for everyone in the trip.", [
+      { text: "Keep it", style: "cancel" },
+      {
+        text: "Delete", style: "destructive",
+        onPress: async () => {
+          try {
+            await deletePhoto(photo);
+            setViewing(null);
+            setPhotos((prev) => prev.filter((x) => x.$id !== photo.$id));
           } catch (e) {
             Alert.alert("Could not delete", e.message);
           }
@@ -192,14 +250,29 @@ export default function PlanDetail() {
       <Button title="Add spending for this plan" variant="outline"
         onPress={() => router.push(`/trip/${id}/spending/new?planId=${planId}`)} />
 
-      <AppText variant="subtitle" style={{ marginTop: spacing.lg, marginBottom: spacing.xs }}>Photos</AppText>
-      <AppText color="muted">Photos for this plan are added in Phase 8.</AppText>
+      <AppText variant="subtitle" style={{ marginTop: spacing.lg, marginBottom: spacing.xs }}>
+        Photos ({photos.length})
+      </AppText>
+      <PhotoGrid photos={photos} onOpen={setViewing} />
+      {photoMsg ? <AppText variant="caption" color="muted" style={{ marginTop: spacing.xs }}>{photoMsg}</AppText> : null}
+      <View style={{ flexDirection: "row", marginTop: spacing.sm }}>
+        <Button title="Take photo" onPress={takePhoto} loading={uploading} style={{ flex: 1, marginRight: spacing.sm }} />
+        <Button title="From library" variant="outline" onPress={pickPhoto} disabled={uploading} style={{ flex: 1 }} />
+      </View>
 
       {canEdit ? (
         <View style={{ marginTop: spacing.lg }}>
           <Button title="Edit plan" variant="outline" onPress={() => router.push(`/trip/${id}/plan/${planId}/edit`)} />
           <Button title="Delete plan" variant="danger" onPress={confirmDelete} style={{ marginTop: spacing.sm }} />
         </View>
+      ) : null}
+
+      {viewing ? (
+        <PhotoViewer
+          photo={viewing}
+          onClose={() => setViewing(null)}
+          onDelete={canDeletePhoto(viewing, trip, user) ? () => confirmDeletePhoto(viewing) : null}
+        />
       ) : null}
     </ScrollView>
   );
