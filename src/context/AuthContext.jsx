@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { ID } from "react-native-appwrite";
 import { account } from "../lib/appwrite";
+import { cancelTripReminders } from "../lib/reminders";
 
 const AuthContext = createContext(null);
 
@@ -27,6 +28,7 @@ export function AuthProvider({ children }) {
   }
 
   async function logout() {
+    await cancelTripReminders().catch(() => {});
     await account.deleteSession("current");
     setUser(null);
   }
