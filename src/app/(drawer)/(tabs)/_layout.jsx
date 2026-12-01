@@ -23,7 +23,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: "Home", tabBarIcon: icon("home-outline") }} />
       <Tabs.Screen name="calendar" options={{ title: "Calendar", tabBarIcon: icon("calendar-outline") }} />
       <Tabs.Screen name="trips" options={{ title: "My Trips", tabBarIcon: icon("briefcase-outline") }} />
-      <Tabs.Screen name="chat" options={{ title: "Chat", tabBarIcon: icon("chatbubbles-outline") }} />
+      <Tabs.Screen name="chat" options={{ title: "Chat", href: null }} />
       <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: icon("person-outline") }} />
     </Tabs>
   );
