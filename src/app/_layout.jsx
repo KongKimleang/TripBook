@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AuthProvider, useAuth } from "../context/AuthContext";
+import { LikesProvider } from "../context/LikesContext";
 import { ThemeProvider, useTheme } from "../context/ThemeContext";
 import "../lib/reminders"; // sets up how reminders are shown while the app is open
 
@@ -60,7 +61,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider>
         <AuthProvider>
-          <Guard />
+          <LikesProvider>
+            <Guard />
+          </LikesProvider>
         </AuthProvider>
       </ThemeProvider>
     </GestureHandlerRootView>

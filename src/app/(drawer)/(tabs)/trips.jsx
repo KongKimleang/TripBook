@@ -10,6 +10,7 @@ import Chip from "../../../components/ui/Chip";
 import { useAuth } from "../../../context/AuthContext";
 import { useTheme } from "../../../context/ThemeContext";
 import { dateOnly, daysBetween, todayStr, tripDuration } from "../../../lib/dates";
+import { syncTripReminders } from "../../../lib/reminders";
 import { listMyTrips } from "../../../lib/trips";
 import { radius, spacing } from "../../../theme/tokens";
 
@@ -63,7 +64,9 @@ export default function Trips() {
   const load = useCallback(async () => {
     if (!user) return;
     try {
-      setTrips(await listMyTrips(user.$id));
+      const list = await listMyTrips(user.$id);
+      setTrips(list);
+      syncTripReminders(list).catch(() => {}); // keep reminders in step with trip dates
       setError("");
     } catch (e) {
       setError(e.message);
