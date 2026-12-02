@@ -28,9 +28,13 @@ export function AuthProvider({ children }) {
   }
 
   async function logout() {
-    await cancelTripReminders().catch(() => {});
-    await account.deleteSession("current");
     setUser(null);
+
+    void cancelTripReminders().catch((error) => {
+      console.warn("Could not clear trip reminders during logout:", error);
+    });
+
+    await account.deleteSession("current");
   }
 
   return (

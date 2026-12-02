@@ -49,3 +49,21 @@ export async function takeSuggestedPlan(user, s, startStr) {
   }
   return trip;
 }
+
+// the "Explore by type" chips on Home
+export const CATEGORIES = ["All", "Culture", "City", "Beach", "Nature", "Adventure"];
+
+const CATEGORY = {
+  "siem-reap-3d": "Culture",
+  "phnom-penh-2d": "City",
+  "kampot-kep-2d": "Nature",
+  "koh-rong-3d": "Beach",
+  "khnong-phsar-2d": "Adventure",
+  "kirirom-2d": "Nature",
+  "koh-sdach-2d": "Beach",
+  "chi-phat-3d": "Adventure",
+  "areng-3d": "Adventure",
+};
+
+// a plan's own "category" field wins, if you ever add one in data/suggested.js
+export const categoryOf = (s) => s.category ?? CATEGORY[s.id] ?? "Other";

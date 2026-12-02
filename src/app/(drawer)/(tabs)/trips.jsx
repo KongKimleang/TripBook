@@ -4,42 +4,20 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import TripCard from "../../../components/trip/TripCard";
+import TripHero from "../../../components/trip/TripHero";
 import AppText from "../../../components/ui/AppText";
 import Button from "../../../components/ui/Button";
 import Chip from "../../../components/ui/Chip";
 import { useAuth } from "../../../context/AuthContext";
 import { useTheme } from "../../../context/ThemeContext";
-import { dateOnly, daysBetween, todayStr, tripDuration } from "../../../lib/dates";
 import { syncTripReminders } from "../../../lib/reminders";
 import { listMyTrips } from "../../../lib/trips";
-import { radius, spacing } from "../../../theme/tokens";
+import { spacing } from "../../../theme/tokens";
 
 const FILTERS = [
   ["all", "All"], ["upcoming", "Upcoming"], ["ongoing", "Ongoing"], ["past", "Past"], ["cancelled", "Cancelled"],
 ];
 const FILTER_KEY = "tripFilter";
-
-function NextTrip({ trip, onPress }) {
-  const { theme } = useTheme();
-  const today = todayStr();
-  const start = dateOnly(trip.startDate);
-  let label;
-  if (trip.status === "ongoing") {
-    label = `Happening now · Day ${daysBetween(start, today) + 1} of ${tripDuration(trip)}`;
-  } else {
-    const n = daysBetween(today, start);
-    label = n === 1 ? "Next trip · Tomorrow" : `Next trip · In ${n} days`;
-  }
-  return (
-    <Pressable onPress={onPress} style={{
-      backgroundColor: theme.primary, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.md,
-    }}>
-      <AppText variant="caption" color="#FFFFFF" style={{ opacity: 0.85 }}>{label}</AppText>
-      <AppText variant="display" color="#FFFFFF" numberOfLines={1}>{trip.destination}</AppText>
-      <AppText color="#FFFFFF" numberOfLines={1}>{trip.title}</AppText>
-    </Pressable>
-  );
-}
 
 export default function Trips() {
   const { user } = useAuth();
@@ -91,12 +69,13 @@ export default function Trips() {
   }, [trips]);
 
   const visible = filter === "all" ? trips : trips.filter((t) => t.status === filter);
+  // trips are sorted ongoing first, then upcoming, so the first one is the trip to feature
   const featured = trips[0] && (trips[0].status === "ongoing" || trips[0].status === "upcoming") ? trips[0] : null;
 
   const header = (
     <View>
       {featured ? (
-        <NextTrip trip={featured} onPress={() => router.push(`/trip/${featured.$id}`)} />
+        <TripHero trip={featured} onPress={() => router.push(`/trip/${featured.$id}`)} />
       ) : !loading ? (
         <View style={{ marginBottom: spacing.md }}>
           <AppText variant="subtitle">No upcoming trips</AppText>
@@ -105,6 +84,7 @@ export default function Trips() {
       ) : null}
       <Button title="Join a trip with code or QR" variant="outline"
         onPress={() => router.push("/trip/join")} style={{ marginBottom: spacing.md }} />
+      <AppText variant="subtitle" style={{ marginBottom: spacing.sm }}>Your trips</AppText>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.md }}>
         {FILTERS.map(([key, label]) => (
           <Chip key={key} label={`${label} (${counts[key]})`} selected={filter === key} onPress={() => chooseFilter(key)} />

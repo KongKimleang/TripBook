@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Drawer } from "expo-router/drawer";
+import BackButton from "../../components/ui/BackButton";
 import DrawerContent from "../../components/ui/DrawerContent";
 import { useTheme } from "../../context/ThemeContext";
 
@@ -21,9 +22,9 @@ export default function DrawerLayout() {
       }}
     >
       <Drawer.Screen name="(tabs)" options={{ title: "Home", drawerLabel: "Home", headerShown: false, drawerIcon: icon("home-outline") }} />
-      <Drawer.Screen name="saved" options={{ title: "Saved plans", drawerIcon: icon("heart-outline") }} />
-      <Drawer.Screen name="settings" options={{ title: "Settings", drawerIcon: icon("settings-outline") }} />
-      <Drawer.Screen name="about" options={{ title: "About", drawerIcon: icon("information-circle-outline") }} />
+      <Drawer.Screen name="saved" options={{ title: "Saved plans", drawerIcon: icon("heart-outline"), headerLeft: () => <BackButton /> }} />
+      <Drawer.Screen name="settings" options={{ title: "Settings", drawerIcon: icon("settings-outline"), headerLeft: () => <BackButton /> }} />
+      <Drawer.Screen name="about" options={{ title: "About", drawerIcon: icon("information-circle-outline"), headerLeft: () => <BackButton /> }} />
     </Drawer>
   );
 }

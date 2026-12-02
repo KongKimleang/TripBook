@@ -52,10 +52,18 @@ export default function Profile() {
 
   const count = (s) => trips.filter((t) => t.status === s).length;
 
+  async function handleLogout() {
+    try {
+      await logout();
+    } catch (error) {
+      Alert.alert("Could not log out", error?.message || "Please try again.");
+    }
+  }
+
   function confirmLogout() {
     Alert.alert("Log out?", "You can log back in any time.", [
       { text: "Cancel", style: "cancel" },
-      { text: "Log out", style: "destructive", onPress: logout },
+      { text: "Log out", style: "destructive", onPress: handleLogout },
     ]);
   }
 
